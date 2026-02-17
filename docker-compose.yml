@@ -1,0 +1,47 @@
+# Describe the services we use in docker-compose.yaml
+# version: '3.8'
+
+services:
+
+  # Redis service
+  redis:
+    # Container name
+    container_name: redis-message-broker
+    image: redis:7
+
+  # Django service
+  django:
+    # Container name
+    container_name: django-message-provider
+    build:
+      context: ./dcelery # Build the django container from the Dockerfile in the dcelery directory
+      dockerfile: Dockerfile # Build the django container from the Dockerfile in the dcelery directory
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./dcelery:/usr/src/app  # Mount the dcelery directory to the container
+    ports:
+      - 8001:8000 # Map the port 8001 on the host to the port 8000 on the container
+    # Environment variables
+    environment:
+      - DEBUG=1
+      - DJANGO_SECRET_KEY="django-insecure-49f4*+wb24_+j7)g3*ytzob-2jx9t!mw2qhw8c39$ql##0pqwt"
+      - DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,localhost:8001
+    depends_on:
+      - redis
+
+  # Celery service
+  celery:
+    #Container name
+    container_name: celery-message-worker
+    build:
+      context: ./dcelery # Build the celery container from the Dockerfile in the dcelery directory
+    command: celery -A dcelery worker -l INFO 
+    volumes:
+      - ./dcelery:/usr/src/app  # Mount the dcelery directory to the container
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DJANGO_SECRET_KEY="django-insecure-49f4*+wb24_+j7)g3*ytzob-2jx9t!mw2qhw8c39$ql##0pqwt"
+      - DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,localhost:8001
+    depends_on:
+      - redis
